@@ -4492,8 +4492,12 @@ function subscriptionGate(){
   if(isClient()||isSupplier()||!isServerAccount())return null;
   if(serverUser&&(serverUser.is_founder===true||serverUser.is_developer===true))return null;
   const who=String(session.email||'').toLowerCase();
-  if(subscriptionError||!subscriptionStatus||subscriptionFor!==who)
+  if(subscriptionError&&(!subscriptionStatus||subscriptionFor!==who))
     return {active:false,unknown:true,until:null,daysLeft:0};
+  /* أول تحقق لم يكتمل بعد (لحظة إنشاء الحساب): لا حجب ولا وميض،
+     الخادم يفرض الانتهاء فعليًا وستصل الحالة بعد لحظة. */
+  if(!subscriptionStatus||subscriptionFor!==who)
+    return {active:true,unknown:false,pending:true,until:null,daysLeft:0};
   if(subscriptionStatus.is_founder===true||subscriptionStatus.is_developer===true)return null;
   const raw=String(subscriptionStatus.free_until||'').trim();
   const until=raw?Date.parse(raw):NaN;
@@ -4772,7 +4776,9 @@ async function loadSubscriptionStatus(force){
     if(!subscriptionStatus)throw new Error('رد غير متوقع من الخادم');
     subscriptionError='';subscriptionFor=who;syncSubPrices();
   }catch(e){
-    subscriptionStatus=null;subscriptionFor=who;
+    /* فشل عابر لا يمحو حالة صالحة فيطرد حسابًا جديدًا بعد ثانية */
+    if(subscriptionFor!==who)subscriptionStatus=null;
+    subscriptionFor=who;
     subscriptionError=e.message||'تعذر الوصول إلى الخادم';
   }finally{
     subscriptionLoading=false;
