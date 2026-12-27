@@ -18,17 +18,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Unzip site
+      - name: Prepare site from repository root
         run: |
           mkdir -p _site
-          unzip -o souqna-netlify-1.0.12.zip -d _site
-          ls -la _site
-          if [ ! -f _site/index.html ]; then
-            inner=$(find _site -maxdepth 2 -name index.html | head -n 1)
-            echo "index at $inner"
-            dir=$(dirname "$inner")
-            cp -a "$dir"/. _site/
-          fi
+          cp index.html Souqna.exe version.json _site/
           ls -la _site
       - uses: actions/configure-pages@v5
         with:
