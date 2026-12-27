@@ -1821,6 +1821,7 @@ async function linkSupplierByEmail(email,whatsapp,message){
 /* مسارات حساب الزبون الحقيقية في ترحيلة الزبون المحلية (api_call_v2) */
 const rpcV2=(method,path,body)=>rpcFn('api_call_v2',method,path,body);
 const rpcReservation=(method,path,body)=>rpcFn('reservation_call',method,path,body);
+const rpcSupport=(method,path,body)=>rpcFn('support_call',method,path,body);
 let clientReservations=[],storeReservations=[];
 async function refreshReservations(){
   try{const j=await rpcReservation('GET','/client/reservations');clientReservations=j.reservations||[];}catch(e){}
@@ -2982,7 +2983,7 @@ function mapClientOrder(o){
     storePhone:o.store_phone||'',customer:o.customer_name||'',
     phone:o.customer_phone||'',address:o.customer_address||'',
     fulfilment:o.fulfillment==='pickup'?'pickup':'delivery',time:'',
-    note:o.note||'',deliveryFee:(Number(o.delivery_fee_centimes)||0)/100,
+    note:o.note||'',paymentMethod:o.payment_method||'undecided',paymentStatus:o.payment_status||'undecided',deliveryFee:(Number(o.delivery_fee_centimes)||0)/100,
     eta:o.expected_at?fmtDate(serverDate(o.expected_at)):'',
     status:status,createdAt:serverDate(o.created_at),
     items:(o.items||[]).map(i=>({productId:'srv-prod-'+i.store_product_id,
@@ -3902,8 +3903,10 @@ function viewClientStore(){
      '<div class="field full"><label for="ccAddress">عنوان التسليم * (إلزامي عند التوصيل)</label><input id="ccAddress" placeholder="الحي، الشارع، المدينة" value="'+esc(clientProfile.address)+'" autocomplete="street-address" /></div>'+
      '<div class="field"><label for="ccTime">الوقت المطلوب</label><select id="ccTime">'+
        '<option>في أقرب وقت</option><option>اليوم مساءً</option><option>غدًا صباحًا</option><option>غدًا مساءً</option></select></div>'+
-     '<div class="field"><span style="font-weight:800;display:block;margin-bottom:.35rem">الدفع</span>'+
-       '<p class="muted" style="font-weight:800;line-height:1.8">الدفع بين الطرفين كما يتفقان — الدفع الإلكتروني داخل سوقنا قيد التفعيل</p></div>'+
+     '<div class="field full"><span style="font-weight:800;display:block;margin-bottom:.35rem">طريقة الدفع *</span><span class="radio-row">'+
+       '<label><input type="radio" name="ccPayment" value="cash" checked /> نقدًا عند الاستلام — بلا رسوم دفع إلكتروني</label>'+
+       '<label><input type="radio" name="ccPayment" value="card" '+(window.SOUQNA_PAYMENT_ENABLED?'':'disabled')+' /> بطاقة Visa / Mastercard عبر PayPal'+(window.SOUQNA_PAYMENT_ENABLED?' — قد تُطبَّق رسوم PayPal على هذه الطريقة فقط':' — قيد التفعيل بعد')+'</label>'+
+       '<label><input type="radio" name="ccPayment" value="paypal" '+(window.SOUQNA_PAYMENT_ENABLED?'':'disabled')+' /> PayPal'+(window.SOUQNA_PAYMENT_ENABLED?' — قد تُطبَّق رسوم PayPal على هذه الطريقة فقط':' — قيد التفعيل بعد')+'</label></span></div>'+
      '<div class="field full"><label for="ccNote">ملاحظة للمتجر (اختيارية)</label><input id="ccNote" placeholder="مثال: اتصل قبل الوصول" /></div>'+
      (store.serverId&&clientServerReady
        ?'<p class="push-note full" style="margin:0">'+icon('check')+' عند التأكيد النهائي يصل طلبك إلى '+esc(store.name)+' على الخادم ويظهر في «طلباتي».</p>'
@@ -3956,7 +3959,7 @@ function viewClientOrders(){
       '<span class="muted">× '+qtyText(i.qty,'')+'</span><b>'+mad(i.qty*i.unitPrice)+'</b></div>').join('')+'</div>'+
     '<div class="kv"><span>الاستلام</span><b>'+(o.fulfilment==='pickup'?'من المتجر':'توصيل')+
       (o.time?' — '+esc(o.time):'')+'</b></div>'+
-    '<div class="kv"><span>الدفع</span><b>الدفع بين الطرفين كما يتفقان — الدفع الإلكتروني داخل سوقنا قيد التفعيل</b></div>'+
+    '<div class="kv"><span>الدفع</span><b>'+(o.paymentMethod==='card'?'بطاقة Visa / Mastercard عبر PayPal':o.paymentMethod==='paypal'?'PayPal':'نقدًا عند الاستلام')+'</b></div>'+
     (o.deliveryFee?'<div class="kv"><span>رسوم التوصيل</span><b>'+mad(o.deliveryFee)+'</b></div>':'')+
     (o.note?'<div class="kv"><span>ملاحظتك</span><b>'+esc(o.note)+'</b></div>':'')+
     '<div class="order-total"><span>مجموع الطلب</span><span>'+mad(orderTotal(o)+(o.deliveryFee||0))+'</span></div>'+
@@ -4441,7 +4444,7 @@ const LEGAL_TEXT={
     '<p>كلمة مرورك محفوظة لدى خدمة المصادقة (Supabase Auth) ولا يراها فريق سوقنا أبدًا. في متصفحك نحفظ جلسة دخولك مؤقتًا بحد انتهاء وتُنظَّف عند تسجيل الخروج، ولا نحفظ ملف الزبون (الاسم والهاتف والعنوان) في تخزين المتصفح الدائم. لا تستعمل حسابك على جهاز لا تثق به، وسجّل الخروج عند الانتهاء.</p>'+
     '<p>عند حذف حسابك: يُوقف حسابك فورًا ولا تستطيع الدخول به، ويختفي متجرك/شركتك ومنتجاتك عن الجميع، وتُحذف بياناتك الشخصية (الاسم والهاتف والعنوان والمدينة والصورة وتاريخ الميلاد) من ملفك ومن طلباتك كزبون، وتُلغى طلباتك غير المنتهية ويُستعاد مخزونها، ويتوقف كود إحالتك. يبقى بريدك وسجل طلباتك المنتهية (المواد والكميات والمبالغ والتواريخ) محفوظة دون بياناتك الشخصية، لحفظ حقوق الطرف الآخر ومنع إعادة استعمال الإحالة والمنح. حذف حساب الدخول نفسه من نظام المصادقة يتم بطلبك من الإدارة.</p>'},
   support:{title:'الدعم',body:
-    '<p>قناة الدعم الرسمية لم تُعلن بعد داخل الخدمة، فلا توجد وسيلة تواصل معتمدة نعرضها هنا حاليًا. لا ترسل كلمة مرورك لأي شخص يدّعي أنه من سوقنا؛ فريق سوقنا لا يطلبها أبدًا.</p>'+
+    '<p>راسل فريق سوقنا من زر «الدعم» في حسابك بعد تسجيل الدخول، واذكر رقم الطلب إن وجد. لا ترسل كلمة مرورك لأي شخص يدّعي أنه من سوقنا؛ فريق سوقنا لا يطلبها أبدًا.</p>'+
     '<p>لمشكلة في طلب قائم تواصل مع المتجر أو المورد صاحب الطلب عبر بيانات التواصل الظاهرة في طلبك داخل الخدمة.</p>'}
 };
 function legalBodyHtml(item){
@@ -4456,6 +4459,7 @@ function legalHtml(){
       LEGAL_TEXT[k].body+'</div></details>').join('')+
     (serverSession?'<p class="muted" style="font-weight:700;line-height:1.9;margin-top:.8rem">عند حذف حسابك: يُوقف حسابك فورًا ولا تستطيع الدخول به، ويختفي متجرك/شركتك ومنتجاتك عن الجميع، وتُحذف بياناتك الشخصية (الاسم والهاتف والعنوان والمدينة والصورة وتاريخ الميلاد) من ملفك ومن طلباتك كزبون، وتُلغى طلباتك غير المنتهية ويُستعاد مخزونها، ويتوقف كود إحالتك. يبقى بريدك وسجل طلباتك المنتهية (المواد والكميات والمبالغ والتواريخ) محفوظة دون بياناتك الشخصية، لحفظ حقوق الطرف الآخر ومنع إعادة استعمال الإحالة والمنح. حذف حساب الدخول نفسه من نظام المصادقة يتم بطلبك من الإدارة.</p>':'')+
     '<div style="display:flex;gap:.8rem;flex-wrap:wrap;margin-top:1rem">'+
+    (serverSession?'<button type="button" class="btn small" data-action="support-open">الدعم — راسل فريق سوقنا</button>':'')+
     '<button type="button" class="btn secondary small" data-action="toggle-help">'+
       (document.body.classList.contains('hide-help')?'إظهار الشروحات':'إخفاء الشروحات التي فهمتها')+'</button>'+
     (serverSession?'<button type="button" class="btn secondary small" data-action="delete-account">حذف حسابي</button>':'')+
@@ -4556,7 +4560,7 @@ function paywallHtml(gate){
     '<div class="honest-note">اشتراك صاحب المتجر: '+subPriceHtml()+
       ' درهمًا شهريًا. '+(subscriptionStatus&&subscriptionStatus.payment_enabled===true
         ?'الدفع الإلكتروني مفعّل من الخادم — أكمل الاشتراك من وسيلة الدفع المعتمدة المعروضة في حسابك، ولا يُخصم مبلغ دون تأكيدك.'
-        :'الدفع الإلكتروني قيد التفعيل، فلن يُخصم منك أي مبلغ الآن ولا يمكن إتمام الاشتراك من هنا بعد.')+'</div>'+
+        :'طرق دفع الاشتراك Visa / Mastercard / PayPal عبر PayPal قيد التفعيل، فلن يُخصم منك أي مبلغ الآن ولا يمكن إتمام الاشتراك من هنا بعد.')+'</div>'+
     '<p>متجرك مخفي عن الزبائن ولا يستقبل طلبات جديدة حتى الاشتراك، وبياناتك ومنتجاتك وطلباتك السابقة محفوظة كما هي، وجانب الزبون يعمل كالمعتاد.</p>'+
     expiredOpenOrdersHtml()+actions;
 }
@@ -4666,6 +4670,7 @@ function subscriptionCardHtml(){
    ومسارات الخادم نفسها محمية للمؤسس، وكلمات المرور لا تصل
    هنا أبدًا. */
 let founderAdminData=null; /* {accounts,stats} من admin_list_accounts */
+let founderSupportTickets=[];
 let founderAdminError='';let founderAdminLoading=false;let founderAdminFor='';
 function isFounderAccount(){
   return !!(authSession&&session&&subscriptionStatus&&
@@ -4705,9 +4710,13 @@ function founderAdminCardHtml(){
   return '<section class="card panel" style="margin-top:1.4rem"><div class="panel-head"><h3>'+
     iconTile('users','wood')+'سوقنا Admin</h3></div>'+
     '<p class="muted" style="font-weight:800;line-height:1.9">إدارة الحسابات الحقيقية — تظهر في حسابك المؤسس فقط، ولا توجد عند أي حساب آخر. كلمات المرور لا تظهر هنا أبدًا.</p>'+
-    '<div class="field" style="margin-top:1rem"><label for="founderPriceInput">سعر الاشتراك الشهري (درهم)</label>'+
-    '<div style="display:flex;gap:.8rem;flex-wrap:wrap"><input id="founderPriceInput" type="number" min="1" step="1" value="'+esc(price)+'" style="max-width:180px" />'+
-    '<button type="button" class="btn" data-action="founder-price">حفظ السعر</button></div></div>'+
+    '<div class="field" style="margin-top:1rem"><label for="founderPriceInput">سعر الاشتراك الشهري الجديد (درهم) — الحالي: '+esc(price)+' درهمًا</label>'+
+    '<div style="display:flex;gap:.8rem;align-items:stretch;flex-wrap:wrap">'+
+    '<button type="button" class="btn secondary" data-action="founder-price-step" data-delta="-1" aria-label="إنقاص السعر" style="font-size:1.8rem;min-width:64px;min-height:64px">−</button>'+
+    '<input id="founderPriceInput" type="number" inputmode="numeric" min="1" max="999999" step="1" value="'+esc(price)+'" style="flex:1;min-width:140px;max-width:260px;font-size:2rem;font-weight:900;text-align:center;min-height:64px" />'+
+    '<button type="button" class="btn secondary" data-action="founder-price-step" data-delta="1" aria-label="زيادة السعر" style="font-size:1.8rem;min-width:64px;min-height:64px">+</button></div>'+
+    '<div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.7rem">'+[29,39,49,59,79,99].map(function(v){return '<button type="button" class="btn secondary small" data-action="founder-price-preset" data-price="'+v+'">'+v+' درهمًا</button>';}).join('')+'</div>'+
+    '<button type="button" class="btn" data-action="founder-price" style="width:100%;min-height:56px;font-size:1.1rem;margin-top:.8rem">حفظ سعر الاشتراك</button></div>'+
     '<div class="field" style="margin-top:1rem"><label for="founderGrantEmail">منح تجربة مجانية — إيميل الحساب</label>'+
     '<input id="founderGrantEmail" type="email" placeholder="name@example.com" /></div>'+
     '<div class="field"><label for="founderGrantMonths">عدد الأشهر (1–24)</label>'+
@@ -4718,7 +4727,14 @@ function founderAdminCardHtml(){
     '<div class="field"><label for="founderSearchInput">بحث في الحسابات بالاسم أو الإيميل</label>'+
     '<div style="display:flex;gap:.8rem;flex-wrap:wrap"><input id="founderSearchInput" style="flex:1;min-width:200px" />'+
     '<button type="button" class="btn secondary" data-action="founder-load">جلب الحسابات</button></div></div>'+
-    '<div style="margin-top:1rem">'+body+'</div></section>';
+    '<div style="margin-top:1rem">'+body+'</div>'+
+    '<h4 style="margin:1.2rem 0 .6rem">رسائل الدعم ('+founderSupportTickets.length+')</h4>'+
+    (founderSupportTickets.length?founderSupportTickets.map(t=>
+      '<div class="kv"><span><b>#'+esc(t.id)+' • '+esc(t.subject||'')+'</b><br>'+
+      esc(t.sender_name||'')+' • <span class="ltr">'+esc(t.sender_email||'')+'</span> • '+esc(t.status||'')+
+      '<br>'+esc(t.message||'')+'</span></div>').join('')
+      :'<p class="muted" style="font-weight:800">لا رسائل دعم بعد.</p>')+
+    '</section>';
 }
 async function founderAdminLoad(){
   if(!isFounderAccount()||founderAdminLoading)return;
@@ -4729,6 +4745,8 @@ async function founderAdminLoad(){
     const q=(document.getElementById('founderSearchInput')||{}).value||'';
     const data=await directRpc('admin_list_accounts',
       {p_search:String(q).trim(),p_type:'',p_status:''});
+    try{const sup=await rpcSupport('GET','/admin/support');
+      founderSupportTickets=sup.tickets||[];}catch(e){founderSupportTickets=[];}
     founderAdminData=(data&&typeof data==='object'&&!Array.isArray(data))
       ?data:((Array.isArray(data)&&data[0])||null);
     if(!founderAdminData)throw new Error('رد غير متوقع من الخادم');
@@ -4917,6 +4935,8 @@ function render(){
     const name=$('#ccName').value.trim(),phone=$('#ccPhone').value.trim(),
       address=$('#ccAddress').value.trim();
     const fulfil=(clientCheckout.querySelector('input[name=ccFulfil]:checked')||{}).value||'delivery';
+    const paymentMethod=(clientCheckout.querySelector('input[name=ccPayment]:checked')||{}).value||'cash';
+    const paymentLabel=paymentMethod==='card'?'بطاقة Visa / Mastercard عبر PayPal (قد تُطبَّق رسوم PayPal على هذه الطريقة فقط)':paymentMethod==='paypal'?'PayPal (قد تُطبَّق رسوم PayPal على هذه الطريقة فقط)':'نقدًا عند الاستلام — بلا رسوم دفع إلكتروني';
     if(!name){toast('الاسم إلزامي');$('#ccName').focus();return;}
     if(!/^[+\d][\d\s-]{7,}$/.test(phone)){toast('أدخل رقم هاتف صحيحًا — الهاتف إلزامي');$('#ccPhone').focus();return;}
     if(fulfil==='delivery'&&!address){toast('عنوان التسليم إلزامي عند التوصيل');$('#ccAddress').focus();return;}
@@ -4934,7 +4954,7 @@ function render(){
         '<br><b>المجموع الكلي: '+madPlain(subtotal+fee)+'</b>'+
         '<br>'+(fulfil==='pickup'?'الاستلام من المتجر':'التوصيل إلى: '+esc(address))+
         ' — '+esc($('#ccTime').value)+
-        '<br>الدفع: الدفع بين الطرفين كما يتفقان — الدفع الإلكتروني داخل سوقنا قيد التفعيل'+
+         '<br>الدفع: '+paymentLabel+
         (store.serverId&&clientServerReady
           ?'<br>عند التأكيد النهائي يصل هذا الطلب إلى '+esc(store.name)+' على الخادم.</div>'
           :'<br>هذا طلب تجريبي محلي لا يصل إلى المتجر بعد. اضغط «تأكيد نهائي» لإنشائه هنا فقط.</div>');
@@ -4955,7 +4975,7 @@ function render(){
           const note=[$('#ccNote').value.trim(),'الوقت المطلوب: '+$('#ccTime').value]
             .filter(Boolean).join(' — ');
           const items=lines.map(p=>({store_product_id:p.serverId,quantity:cart[p.id]}));
-          const fingerprint=JSON.stringify([store.serverId,fulfil,name,phone,address,note,items]);
+          const fingerprint=JSON.stringify([store.serverId,fulfil,paymentMethod,name,phone,address,note,items]);
           checkoutAttempt=idempotencyKeyFor(checkoutAttempt,fingerprint);
           let res;
           try{
@@ -4963,14 +4983,14 @@ function render(){
                محاولة نفس السلة يمنع طلبًا مكررًا عند فقدان الرد. */
             res=await rpcV2('POST','/client/checkout',{
               name:name,phone:phone,address:fulfil==='delivery'?address:'',
-              fulfillment:fulfil,note:note,
+              fulfillment:fulfil,payment_method:paymentMethod,note:note,
               idempotency_key:checkoutAttempt.key,
               orders:[{store_id:store.serverId,items:items}]});
           }catch(err){
             if(err.status!==404&&err.code!=='PGRST202')throw err;
             res=await rpcV2('POST','/client/orders',{
               store_id:store.serverId,name:name,phone:phone,
-              address:fulfil==='delivery'?address:'',note:note,fulfillment:fulfil,
+              address:fulfil==='delivery'?address:'',note:note,fulfillment:fulfil,payment_method:paymentMethod,
               idempotency_key:checkoutAttempt.key,items:items});
           }
           const rawOrder=(res.orders&&res.orders[0])||res.order||{};
@@ -4999,7 +5019,7 @@ function render(){
     const order={id:'co-'+Date.now(),number:'SQ-'+String(Date.now()).slice(-6),
       storeId:store.id,storeName:store.name,storePhone:store.phone||'',
       customer:name,phone:phone,address:fulfil==='delivery'?address:'',
-      fulfilment:fulfil,time:$('#ccTime').value,note:$('#ccNote').value.trim(),
+      fulfilment:fulfil,paymentMethod:paymentMethod,time:$('#ccTime').value,note:$('#ccNote').value.trim(),
       deliveryFee:fee,eta:store.deliveryTime||'',
       status:'preparing',createdAt:Date.now(),
       items:lines.map(p=>({productId:p.id,name:p.name,qty:cart[p.id],unit:p.unit,unitPrice:effPrice(p),originalPrice:p.price}))};
@@ -5885,7 +5905,15 @@ document.addEventListener('click',e=>{
         await enterServerApp(role==='supplier'?'أنت الآن: مورد':'أنت الآن: صاحب متجر');
       }
     }catch(e){toast('تعذر: '+e.message);if(session)render();}})();}
+  else if(a==='support-open'){openSupportModal();}
   else if(a==='founder-load'&&isFounderAccount()){founderAdminLoad();}
+  else if((a==='founder-price-step'||a==='founder-price-preset')&&isFounderAccount()){
+    const input=document.getElementById('founderPriceInput');
+    if(input){
+      const current=parseInt(input.value,10)||49;
+      input.value=a==='founder-price-preset'?btn.dataset.price:Math.max(1,Math.min(999999,current+parseInt(btn.dataset.delta,10)));
+      input.focus();input.select();
+    }}
   else if(a==='founder-price'&&isFounderAccount()){
     const price=parseInt((document.getElementById('founderPriceInput')||{}).value,10);
     if(!price||price<1){toast('اكتب سعرًا صحيحًا بالدرهم');return;}
@@ -6805,6 +6833,63 @@ async function clientLogin(){
   }
 }
 
+
+/* نافذة الدعم البنية: تذكرة محفوظة على الخادم وإشعار المؤسس،
+   وإرسال بريد/Discord عبر support-notify عند تهيئة أسرارهما. */
+function openSupportModal(){
+  if(!authSession){toast('سجّل الدخول أولًا لمراسلة الدعم');return;}
+  closeSupportModal();
+  const wrap=document.createElement('div');
+  wrap.id='supportModal';wrap.className='drawer-overlay open';
+  wrap.style.cssText='z-index:95;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:1rem';
+  const inp='width:100%;box-sizing:border-box;padding:13px 14px;border:none;border-radius:14px;background:#FFF6E9;color:#2B1D12;font:inherit;margin-top:10px';
+  wrap.innerHTML='<div role="dialog" aria-modal="true" aria-label="الدعم" '+
+    'style="width:100%;max-width:460px;padding:26px;text-align:center;background:#2B1D12;color:#FFF6E9;border-radius:24px;max-height:92vh;overflow:auto">'+
+    '<h2 style="margin:0 0 10px">الدعم</h2>'+
+    '<p style="line-height:1.8;margin:0">اكتب مشكلتك وسنرد على بريد حسابك. لا ترسل كلمة مرورك أبدًا.</p>'+
+    '<select id="supportCategory" style="'+inp+'">'+
+    '<option value="general">عام</option><option value="account">الحساب</option>'+
+    '<option value="order">طلب</option><option value="payment">الدفع/الاشتراك</option>'+
+    '<option value="bug">عطل في التطبيق</option><option value="other">أخرى</option></select>'+
+    '<input id="supportSubject" placeholder="عنوان المشكلة" style="'+inp+'">'+
+    '<textarea id="supportMessage" rows="5" placeholder="اشرح المشكلة، واذكر رقم الطلب إن وجد" style="'+inp+';resize:vertical"></textarea>'+
+    '<div id="supportMsg" role="status" style="min-height:1.6em;margin-top:12px;line-height:1.7;font-weight:800"></div>'+
+    '<div style="display:flex;gap:10px;margin-top:14px">'+
+    '<button type="button" id="supportSend" class="btn" style="flex:1;background:#FFF6E9;color:#2B1D12;border-radius:999px">إرسال للدعم</button>'+
+    '<button type="button" id="supportCancel" class="btn" style="background:#4A3421;color:#FFF6E9;border-radius:999px">إلغاء</button>'+
+    '</div></div>';
+  document.body.appendChild(wrap);
+  const msg=wrap.querySelector('#supportMsg');
+  const sendBtn=wrap.querySelector('#supportSend');
+  const cancelBtn=wrap.querySelector('#supportCancel');
+  cancelBtn.onclick=closeSupportModal;
+  wrap.addEventListener('click',e=>{if(e.target===wrap)closeSupportModal();});
+  sendBtn.onclick=async()=>{
+    const subject=wrap.querySelector('#supportSubject').value.trim();
+    const message=wrap.querySelector('#supportMessage').value.trim();
+    if(subject.length<3||message.length<5){
+      msg.style.color='#FFB59A';msg.textContent='اكتب عنوانًا ورسالة أوضح';return;}
+    sendBtn.disabled=true;msg.style.color='#FFF6E9';msg.textContent='جارٍ الإرسال…';
+    try{
+      const data=await rpcSupport('POST','/support',{subject:subject,message:message,
+        category:wrap.querySelector('#supportCategory').value,source:'website'});
+      const id=data.ticket&&data.ticket.id;
+      if(id){try{await sbFetch('/functions/v1/support-notify',
+        {method:'POST',token:authSession.access,body:{ticket_id:id}});}catch(e){}}
+      msg.style.color='#B9D18B';
+      msg.textContent='وصلت رسالتك إلى فريق سوقنا ✓ رقم التذكرة #'+id;
+      sendBtn.remove();cancelBtn.textContent='إغلاق';
+    }catch(e){
+      sendBtn.disabled=false;msg.style.color='#FFB59A';
+      msg.textContent=e.message||'تعذر الإرسال — حاول مجددًا';
+    }
+  };
+}
+function closeSupportModal(){
+  const old=document.getElementById('supportModal');
+  if(old)old.remove();
+}
+
 /* نافذة «نسيت كلمة المرور» البنية في المنتصف (نفس بني نافذة
    التجربة #2B1D12): البريد يُكتب داخل النافذة نفسها لا في نموذج
    الدخول، مع حالة إرسال ونجاح/خطأ ظاهرة داخلها. */
@@ -6845,7 +6930,7 @@ function openForgotPasswordModal(initialEmail){
     msg.style.color='#FFF6E9';msg.textContent='جارٍ الإرسال…';
     try{
       await sbFetch('/auth/v1/recover?redirect_to='+
-        encodeURIComponent('https://souqna-ar.netlify.app/'),
+        encodeURIComponent('https://ahmedelyounssi2008-debug.github.io/souqna-ar/'),
         {method:'POST',body:{email:email}});
       msg.style.color='#B9D18B';
       msg.textContent='إن كان هذا البريد مسجلًا، ستصلك رسالة استعادة كلمة المرور. افتح رابطها واختر كلمة جديدة، وتفقّد مجلد الرسائل غير المرغوبة أيضًا.';
@@ -7097,6 +7182,7 @@ async function handleRecoveryHash(){
      'Content-Type':'application/json'},body:'{}'})
     .then(function(r){return r.json();})
     .then(function(j){
+      window.SOUQNA_PAYMENT_ENABLED=!!(j&&j.payment_enabled===true);
       var p=j?Number(j.monthly_price_mad):NaN;
       if(isFinite(p)&&p>0){window.SOUQNA_SUB_PRICE=p;
         document.querySelectorAll('.sub-price').forEach(function(e){e.textContent=String(p);});}

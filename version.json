@@ -1,8 +1,8 @@
 {
-  "version": "1.0.12",
-  "build": 13,
+  "version": "1.0.14",
+  "build": 15,
   "windows_url": "https://ahmedelyounssi2008-debug.github.io/souqna-ar/Souqna.exe",
-  "windows_size": 10468589,
+  "windows_size": 10490036,
   "android_url": "",
   "notes": ""
 }
