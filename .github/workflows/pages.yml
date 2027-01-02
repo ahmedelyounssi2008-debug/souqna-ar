@@ -21,7 +21,7 @@ jobs:
       - name: Prepare site from repository root
         run: |
           mkdir -p _site
-          cp index.html Souqna.msi version.json _site/
+          cp index.html Souqna.apk Souqna.msi version.json _site/
           ls -la _site
       - uses: actions/configure-pages@v5
         with:
