@@ -1,8 +1,8 @@
 {
-  "version": "1.0.35",
-  "build": 36,
+  "version": "1.0.36",
+  "build": 37,
   "windows_url": "https://ahmedelyounssi2008-debug.github.io/souqna-ar/Souqna.msi",
-  "windows_size": 16044544,
+  "windows_size": 16051712,
   "android_url": "https://ahmedelyounssi2008-debug.github.io/souqna-ar/Souqna.apk",
   "notes": ""
 }
